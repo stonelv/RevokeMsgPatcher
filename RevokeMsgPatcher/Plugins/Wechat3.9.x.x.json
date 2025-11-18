@@ -1,0 +1,30 @@
+{
+  "Id": "WeChat3.9",
+  "Name": "WeChat 3.9.x.x 撤回消息补丁",
+  "Version": "1.0.0",
+  "Author": "RevokeMsgPatcher Team",
+  "Description": "支持微信PC版3.9.x.x的消息撤回拦截",
+  "CreatedTime": "2023-10-01T00:00:00",
+  "AppName": "WeChat",
+  "MinVersion": "3.9.0.0",
+  "MaxVersion": "3.9.9.9",
+  "Hash": "",
+  "ReplacePatterns": [
+    {
+      "Search": "48 8B C4 53 56 57 41 54 41 55 41 56 41 57 48 83 EC 38",
+      "Replace": "48 8B C4 53 56 57 41 54 41 55 41 56 41 57 48 83 EC 38",
+      "Category": "RevokeMsg",
+      "Tips": "拦截撤回消息",
+      "SimilarCategories": "RevokeMsg",
+      "ChooseSimilarCategoriesMsg": "已选择其他撤回消息相关功能"
+    },
+    {
+      "Search": "E8 ?? ?? ?? ?? 48 8B D8 48 8B CB E8 ?? ?? ?? ??",
+      "Replace": "90 90 90 90 90 48 8B D8 48 8B CB E8 ?? ?? ?? ??",
+      "Category": "RevokeMsg",
+      "Tips": "禁用撤回功能",
+      "SimilarCategories": "RevokeMsg",
+      "ChooseSimilarCategoriesMsg": "已选择其他撤回消息相关功能"
+    }
+  ]
+}
