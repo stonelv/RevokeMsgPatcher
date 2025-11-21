@@ -58,6 +58,21 @@ namespace RevokeMsgPatcher.Plugin
         public string Hash { get; set; }
 
         /// <summary>
+        /// 哈希算法（如SHA256）
+        /// </summary>
+        public string HashAlgorithm { get; set; }
+
+        /// <summary>
+        /// 插件签名
+        /// </summary>
+        public string Signature { get; set; }
+
+        /// <summary>
+        /// 插件优先级
+        /// </summary>
+        public int Priority { get; set; }
+
+        /// <summary>
         /// 替换模式列表
         /// </summary>
         public List<Model.ReplacePattern> ReplacePatterns { get; set; }

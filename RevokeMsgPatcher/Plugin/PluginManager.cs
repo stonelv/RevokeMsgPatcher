@@ -68,17 +68,22 @@ namespace RevokeMsgPatcher.Plugin
                     {
                         _loadedPlugins.Add(plugin);
                         _pluginStatuses[pluginId] = PluginLoadStatus.Loaded;
+                        Logger.Instance.Info(string.Format("成功加载JSON插件: {0}", pluginId));
+                        Statistics.Instance.AddPluginLoadResult(pluginId, plugin.Metadata.Name, true);
                     }
                     else
                     {
                         _pluginStatuses[pluginId] = PluginLoadStatus.Failed;
+                        Logger.Instance.Error(string.Format("JSON插件完整性校验失败: {0}", pluginId));
+                        Statistics.Instance.AddPluginLoadResult(pluginId, pluginId, false, "完整性校验失败");
                     }
                 }
                 catch (Exception ex)
                 {
                     _pluginStatuses[pluginId] = PluginLoadStatus.Failed;
                     // 记录日志
-                    LogUtil.LogError(string.Format("加载JSON插件 {0} 失败: {1}", pluginId, ex.Message));
+                    Logger.Instance.Error(string.Format("加载JSON插件 {0} 失败: {1}", pluginId, ex.Message), ex);
+                    Statistics.Instance.AddPluginLoadResult(pluginId, pluginId, false, ex.Message);
                 }
             }
         }
@@ -103,7 +108,10 @@ namespace RevokeMsgPatcher.Plugin
                         {
                             IRevokeStrategy plugin = (IRevokeStrategy)Activator.CreateInstance(type);
                             _loadedPlugins.Add(plugin);
-                            _pluginStatuses[Path.GetFileNameWithoutExtension(dllFile)] = PluginLoadStatus.Loaded;
+                            string pluginId = Path.GetFileNameWithoutExtension(dllFile);
+                            _pluginStatuses[pluginId] = PluginLoadStatus.Loaded;
+                            Logger.Instance.Info(string.Format("成功加载DLL插件: {0}", pluginId));
+                            Statistics.Instance.AddPluginLoadResult(pluginId, plugin.Metadata.Name, true);
                         }
                         else if (typeof(IPluginMetadata).IsAssignableFrom(type) && !type.IsInterface && !type.IsAbstract)
                         {
@@ -116,7 +124,8 @@ namespace RevokeMsgPatcher.Plugin
                     string pluginId = Path.GetFileNameWithoutExtension(dllFile);
                     _pluginStatuses[pluginId] = PluginLoadStatus.Failed;
                     // 记录日志
-                    LogUtil.LogError(string.Format("加载DLL插件 {0} 失败: {1}", pluginId, ex.Message));
+                    Logger.Instance.Error(string.Format("加载DLL插件 {0} 失败: {1}", pluginId, ex.Message), ex);
+                    Statistics.Instance.AddPluginLoadResult(pluginId, pluginId, false, ex.Message);
                 }
             }
         }
@@ -165,7 +174,7 @@ namespace RevokeMsgPatcher.Plugin
                 }
                 catch (Exception ex)
                 {
-                    LogUtil.LogError(string.Format("匹配插件失败: {0}", ex.Message));
+                    Logger.Instance.Error(string.Format("匹配插件失败: {0}", ex.Message), ex);
                 }
             }
 
@@ -228,7 +237,106 @@ namespace RevokeMsgPatcher.Plugin
         {
             if (_pluginStatuses.ContainsKey(pluginId))
             {
-                _pluginStatuses[pluginId] = PluginLoadStatus.Loaded;
+                _pluginStatuses[pluginId] = PluginLoadStatus.NotLoaded;
+                // 重新加载插件
+                LoadPlugins();
+            }
+        }
+
+        /// <summary>
+        /// 验证插件的完整性和安全性
+        /// </summary>
+        /// <param name="plugin">插件</param>
+        /// <returns>是否验证通过</returns>
+        private bool VerifyPluginSecurity(IRevokeStrategy plugin)
+        {
+            try
+            {
+                var metadata = plugin.Metadata;
+                if (metadata == null)
+                {
+                    Logger.Instance.Error("插件元数据为空");
+                    return false;
+                }
+
+                // 检查哈希算法和哈希值
+                if (!string.IsNullOrEmpty(metadata.HashAlgorithm) && !string.IsNullOrEmpty(metadata.Hash))
+                {
+                    string pluginPath = GetPluginPath(plugin);
+                    if (string.IsNullOrEmpty(pluginPath))
+                    {
+                        Logger.Instance.Error("无法获取插件路径");
+                        return false;
+                    }
+
+                    string computedHash = ComputeFileHash(pluginPath, metadata.HashAlgorithm);
+                    if (!metadata.Hash.Equals(computedHash, StringComparison.OrdinalIgnoreCase))
+                    {
+                        Logger.Instance.Error(string.Format("插件哈希值不匹配: {0}", metadata.Id));
+                        Statistics.Instance.AddPluginLoadResult(metadata.Id, metadata.Name, false, "哈希值不匹配");
+                        return false;
+                    }
+                }
+
+                // 检查签名（待实现）
+                if (!string.IsNullOrEmpty(metadata.Signature))
+                {
+                    // TODO: 实现插件签名验证
+                    Logger.Instance.Debug(string.Format("插件签名验证未实现: {0}", metadata.Id));
+                }
+
+                return true;
+            }
+            catch (Exception ex)
+            {
+                Logger.Instance.Error(string.Format("插件安全验证失败: {0}", ex.Message), ex);
+                return false;
+            }
+        }
+
+        /// <summary>
+        /// 获取插件的路径
+        /// </summary>
+        /// <param name="plugin">插件</param>
+        /// <returns>插件路径</returns>
+        private string GetPluginPath(IRevokeStrategy plugin)
+        {
+            try
+            {
+                if (plugin is JsonBasedPlugin jsonPlugin)
+                {
+                    return jsonPlugin.JsonFilePath;
+                }
+                else
+                {
+                    // 获取DLL插件的路径
+                    return plugin.GetType().Assembly.Location;
+                }
+            }
+            catch
+            {
+                return null;
+            }
+        }
+
+        /// <summary>
+        /// 计算文件哈希
+        /// </summary>
+        /// <param name="filePath">文件路径</param>
+        /// <param name="algorithm">哈希算法</param>
+        /// <returns>哈希值</returns>
+        private string ComputeFileHash(string filePath, string algorithm)
+        {
+            using (var stream = File.OpenRead(filePath))
+            {
+                var hashAlgorithm = System.Security.Cryptography.HashAlgorithm.Create(algorithm);
+                if (hashAlgorithm == null)
+                {
+                    throw new NotSupportedException(string.Format("不支持的哈希算法: {0}", algorithm));
+                }
+
+                byte[] hashBytes = hashAlgorithm.ComputeHash(stream);
+                return BitConverter.ToString(hashBytes).Replace("-", "").ToLower();
             }
         }
     }

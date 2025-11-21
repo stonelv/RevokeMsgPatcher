@@ -57,5 +57,20 @@ namespace RevokeMsgPatcher.Plugin
         /// 插件文件哈希（用于完整性校验）
         /// </summary>
         string Hash { get; }
+
+        /// <summary>
+        /// 哈希算法（如SHA256）
+        /// </summary>
+        string HashAlgorithm { get; }
+
+        /// <summary>
+        /// 插件签名
+        /// </summary>
+        string Signature { get; }
+
+        /// <summary>
+        /// 插件优先级
+        /// </summary>
+        int Priority { get; }
     }
 }
