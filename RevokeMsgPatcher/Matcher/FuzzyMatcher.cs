@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 
@@ -128,6 +128,44 @@ namespace RevokeMsgPatcher.Matcher
             {
                 return false;
             }
+        }
+
+        /// <summary>
+        /// 带掩码的查找
+        /// </summary>
+        /// <param name="content">被查找对象</param>
+        /// <param name="pattern">查找模式</param>
+        /// <param name="mask">掩码</param>
+        /// <param name="start">起始位置</param>
+        /// <param name="length">查找长度</param>
+        /// <returns>找到的位置列表</returns>
+        public static List<long> FindBytesWithMask(byte[] content, byte[] pattern, byte[] mask, int start = 0, int length = 0)
+        {
+            var result = new List<long>();
+            if (content == null || pattern == null || mask == null || pattern.Length != mask.Length)
+                return result;
+
+            if (length == 0 || start + length > content.Length)
+                length = content.Length - start;
+
+            int patternLength = pattern.Length;
+            for (long i = start; i <= length - patternLength; i++)
+            {
+                bool match = true;
+                for (int j = 0; j < patternLength; j++)
+                {
+                    if (mask[j] != 0x00 && content[start + (int)i + j] != pattern[j])
+                    {
+                        match = false;
+                        break;
+                    }
+                }
+                if (match)
+                {
+                    result.Add(i);
+                }
+            }
+            return result;
         }
     }
 }
